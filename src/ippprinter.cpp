@@ -8,6 +8,7 @@
 #include <fstream>
 #include <QRegularExpression>
 #include <QTemporaryFile>
+#include <QTimer>
 #include <QFileInfo>
 
 Q_DECLARE_METATYPE(QMargins)
@@ -133,11 +134,20 @@ void IppPrinter::refresh() {
     }
     else
     {
-        QJsonObject o = opAttrs();
-
-        IppMsg msg = IppMsg(IppMsg::GetPrinterAttrs, o);
-        emit doDoGetPrinterAttributes(msg.encode());
+        _attrsRetries = 0;
+        requestPrinterAttributes();
     }
+}
+
+#define MAX_ATTRS_RETRIES 2
+#define ATTRS_RETRY_DELAY_MS 500
+
+void IppPrinter::requestPrinterAttributes()
+{
+    QJsonObject o = opAttrs();
+
+    IppMsg msg = IppMsg(IppMsg::GetPrinterAttrs, o);
+    emit doDoGetPrinterAttributes(msg.encode());
 }
 
 void IppPrinter::MaybeGetStrings()
@@ -222,6 +232,15 @@ void IppPrinter::UpdateAdditionalDocumentFormats()
 void IppPrinter::getPrinterAttributesFinished(CURLcode res, Bytestream data)
 {
     qDebug() << res;
+
+    if(res != CURLE_OK && _attrsRetries < MAX_ATTRS_RETRIES)
+    {
+        _attrsRetries++;
+        qDebug() << "retrying Get-Printer-Attributes" << _attrsRetries;
+        QTimer::singleShot(ATTRS_RETRY_DELAY_MS, this, &IppPrinter::requestPrinterAttributes);
+        return;
+    }
+
     _attrs = QJsonObject();
 
     if(res == CURLE_OK)

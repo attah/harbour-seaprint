@@ -133,6 +133,11 @@ private:
     PrinterWorker* _worker;
 
     bool _iconRetried = false;
+
+    // A printer waking up from power save can exceed the connect timeout,
+    // so retry Get-Printer-Attributes a few times before giving up.
+    void requestPrinterAttributes();
+    int _attrsRetries = 0;
 };
 
 #endif // IPPPRINTER_H
