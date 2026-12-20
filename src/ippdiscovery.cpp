@@ -43,6 +43,9 @@ IppDiscovery::IppDiscovery() : QStringListModel()
     connect(socket, &QUdpSocket::readyRead, this, &IppDiscovery::readPendingDatagrams);
     connect(this, &IppDiscovery::favouritesChanged, this, &IppDiscovery::cleanUpdate);
     _transactionid = 0;
+    _retryInterval = 0;
+    _retryTimer.setSingleShot(true);
+    connect(&_retryTimer, &QTimer::timeout, this, &IppDiscovery::retryPtrQuery);
 }
 
 IppDiscovery::~IppDiscovery() {
@@ -67,8 +70,27 @@ IppDiscovery* IppDiscovery::instance()
     return m_Instance;
 }
 
+#define FIRST_RETRY_MS 1000
+#define LAST_RETRY_MS 4000
+
 void IppDiscovery::discover() {
+    sendPtrQuery();
+    // Re-send after 1, 2 and 4 seconds, restarting the sequence if called again
+    _retryInterval = FIRST_RETRY_MS;
+    _retryTimer.start(_retryInterval);
+}
+
+void IppDiscovery::sendPtrQuery() {
     sendQuery(PTR, {"_ipp._tcp.local", "_ipps._tcp.local"});
+}
+
+void IppDiscovery::retryPtrQuery() {
+    sendPtrQuery();
+    _retryInterval *= 2;
+    if(_retryInterval <= LAST_RETRY_MS)
+    {
+        _retryTimer.start(_retryInterval);
+    }
 }
 
 void IppDiscovery::reset() {

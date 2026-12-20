@@ -2,6 +2,7 @@
 #define IPPDISCOVERY_H
 #include <QStringListModel>
 #include <QUdpSocket>
+#include <QTimer>
 #include <QMutex>
 #include "bytestream.h"
 
@@ -43,6 +44,14 @@ private:
     void sendQuery(quint16 qtype, QStringList prefixes, QStringList suffixes);
 
     void updateAndQueryPtrs(QStringList& ptrs, QStringList new_ptrs);
+
+    void sendPtrQuery();
+    void retryPtrQuery();
+
+    // mDNS queries are sent once over UDP and may be lost (or ignored by a busy responder),
+    // so repeat the initial query a few times with increasing intervals (RFC 6762, 5.2).
+    QTimer _retryTimer;
+    int _retryInterval;
 
     QStringList _ipp;
     QStringList _ipps;
